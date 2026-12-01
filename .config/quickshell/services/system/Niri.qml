@@ -4,16 +4,24 @@ import Quickshell.Io
 pragma Singleton
 
 Item {
+    id: root
+
     property var workspaceList: []
     property var windowsMap: ({
     })
     property int focusedWindowId: 0
+    property var outputs: ({
+    })
     property string focusedWindowTitle: "" // Clear by default to show clock centered initially
     property string focusedAppId: ""
     property string resolvingAppId: ""
     property string focusedIconName: ""
     property var iconCache: ({
     })
+
+    function reloadOutputs() {
+        outputProcess.running = true;
+    }
 
     function updateTitleAndIcon() {
         if (focusedWindowId === 0) {
@@ -24,6 +32,22 @@ Item {
         let win = windowsMap[focusedWindowId];
         if (!win) {
             focusedWindowTitle = "";
+            return ;
+        }
+        // first see if window is qs-spawned
+        // since app id will be the same (org.quickshell), match title
+        switch (win.title) {
+        case "Customization Center":
+            focusedWindowTitle = win.title;
+            focusedIconName = "customizationCenter";
+            return ;
+        case "App Launcher":
+            focusedWindowTitle = win.title;
+            focusedIconName = "appLauncher";
+            return ;
+        case "Display Settings":
+            focusedWindowTitle = win.title;
+            focusedIconName = "displaySettings";
             return ;
         }
         focusedAppId = win.app_id;
@@ -48,6 +72,10 @@ Item {
         resolvingAppId = appId;
         iconResolver.command = [Quickshell.shellDir + "/scripts/get-icon-name.sh", appId];
         iconResolver.running = true;
+    }
+
+    Component.onCompleted: {
+        reloadOutputs();
     }
 
     Process {
@@ -75,6 +103,25 @@ Item {
                 try {
                     workspaceList = JSON.parse(data);
                 } catch (e) {
+                }
+            }
+        }
+
+    }
+
+    Process {
+        // used for fetching monitor data
+
+        id: outputProcess
+
+        command: ["niri", "msg", "--json", "outputs"]
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.outputs = JSON.parse(text); // Automatically triggers onOutputsChanged
+                } catch (e) {
+                    console.log("Failed parsing outputs:", e);
                 }
             }
         }
@@ -123,9 +170,10 @@ Item {
 
                 try {
                     let obj = JSON.parse(line);
-                    if (obj.WorkspacesChanged)
+                    if (obj.WorkspacesChanged) {
                         workspaceList = obj.WorkspacesChanged.workspaces;
-
+                        reloadOutputs();
+                    }
                     if (obj.WindowsChanged) {
                         let newMap = {
                         };

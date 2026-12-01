@@ -27,6 +27,12 @@ QtObject {
     readonly property int appLauncherWidth: 500
     readonly property int appLauncherHeight: 700
 
+    // ========= DISPLAY SETTINGS =========
+    readonly property int displaySettingsWidth: 1000
+    readonly property int displaySettingsHeight: 700
+    readonly property real monitorAspectRatio: 14/9
+    readonly property real slotWidthPercentage: 0.65
+
     // ========= SPACING =========
     readonly property int widgetSpacing: 7
     readonly property int sideMargin: 16

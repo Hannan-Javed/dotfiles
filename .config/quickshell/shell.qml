@@ -29,6 +29,8 @@ ShellRoot {
 
     AppLauncherLoader {
     }
-    
+
+    DisplaySettingsLoader {
+    }
 
 }

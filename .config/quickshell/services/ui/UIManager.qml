@@ -7,6 +7,7 @@ QtObject {
         none: "none",
         customizationCenter: "customizationCenter",
         appLauncher: "appLauncher",
+        displaySettings: "displaySettings"
     })
 
     property string activeOverlay: overlay.none

@@ -36,9 +36,16 @@ QtObject {
         });
         list.push({
             "name": "App Launcher",
-            "comment": "bro",
+            "comment": "Search and launch applications",
             "icon": Quickshell.iconPath("org.quickshell", "fallback"),
             "command": ["qs", "ipc", "call", "appLauncher", "showAppLauncher"],
+            "runInTerminal": false 
+        });
+        list.push({
+            "name": "Display Settings",
+            "comment": "Manage displays",
+            "icon": Quickshell.iconPath("org.quickshell", "fallback"),
+            "command": ["qs", "ipc", "call", "displaySettings", "showDisplaySettings"],
             "runInTerminal": false 
         });
         // Sort alphabetically by app name
