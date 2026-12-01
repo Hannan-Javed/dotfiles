@@ -54,10 +54,10 @@ Item {
         const next = clone(workingOutputs);
         Object.assign(next[outputName], patch);
         workingOutputs = next;
+        console.log("Applied unsaved changes to monitor:", JSON.stringify(root.workingOutputs[outputName]));
     }
 
     function discard() {
-        console.log(selectedOutputName);
         console.log(JSON.stringify(activeDisplays[0]), JSON.stringify(activeDisplays[1]));
         workingOutputs = clone(savedOutputs);
     }
@@ -72,6 +72,8 @@ Item {
         const next = clone(workingOutputs);
         Object.assign(next[selectedOutputName], patch);
         workingOutputs = next;
+        console.log("Applied unsaved changes to monitor:", JSON.stringify(root.workingOutputs[selectedOutputName]));
+
     }
 
     function apply() {
@@ -155,8 +157,8 @@ Item {
         onExited: (exitCode) => {
             saving = false;
             if (exitCode === 0) {
-                console.log("Applied changes to monitors:", JSON.stringify(root.workingOutputs));
                 root.savedOutputs = root.clone(root.workingOutputs);
+                console.log("Saved all unsaved changes to monitors");
             } else {
                 console.log("Failed saving display config");
             }

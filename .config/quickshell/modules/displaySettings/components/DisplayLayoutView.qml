@@ -9,9 +9,11 @@ Item {
     property real dragOffsetY: 0
     readonly property real swapThreshold: Math.min(root.tileWidth, root.tileHeight) * 0.35
     property var displays: DisplayConfigManager.activeDisplays
+    // if one monitor, only one slot, else
     // Always 3x3 slots regardless of window size
-    readonly property real tileWidth: width / 3
-    readonly property real tileHeight: height / 3
+    readonly property int gridDivisions: (displays && displays.length <= 1) ? 1 : 3
+    readonly property real tileWidth: width / gridDivisions
+    readonly property real tileHeight: height / gridDivisions
     // Exposed for grid synchronization
     readonly property alias sceneX: scene.x
     readonly property alias sceneY: scene.y
@@ -111,44 +113,81 @@ Item {
     }
 
     function moveNodeToEmptySlot(monitorName, targetCol, targetRow) {
-        
         const next = JSON.parse(JSON.stringify(layoutNodes));
         const curr = next.find((n) => {
             return n.monitorName === monitorName;
         });
         if (!curr)
             return false;
+
         curr.gridCol = targetCol;
         curr.gridRow = targetRow;
         // Prevent leaving any monitor disconnected in space
         if (!isLayoutConnected(next))
             return false;
+
         layoutNodes = next;
         commitPositionsToService(monitorName); // Keep dragged monitor selected (or pass null)
         return true;
     }
 
-  function commitPositionsToService(nextSelectedName) {
-    const positions = getNormalizedPositions();
-    if (!positions || positions.length === 0)
-        return;
+    function commitPositionsToService(nextSelectedName) {
+        const positions = getNormalizedPositions();
+        if (!positions || positions.length === 0)
+            return ;
 
-    root.committingLayout = true;
+        root.committingLayout = true;
+        for (const pos of positions) {
+            DisplayConfigManager.updateOutput(pos.monitorName, {
+                "x": Math.round(pos.x),
+                "y": Math.round(pos.y)
+            });
+        }
+        if (nextSelectedName)
+            DisplayConfigManager.selectedOutputName = nextSelectedName;
 
-    for (const pos of positions) {
-        DisplayConfigManager.updateOutput(pos.monitorName, {
-            "x": Math.round(pos.x),
-            "y": Math.round(pos.y)
+        root.committingLayout = false;
+    }
+
+    function syncMonitorPropertiesAndPositions() {
+        if (layoutNodes.length === 0 || !displays || displays.length === 0)
+            return ;
+
+        // If the set of active monitors changed (plugged/unplugged), do a full rebuild
+        const currentNames = layoutNodes.map((n) => {
+            return n.monitorName;
+        }).sort().join("|");
+        const nextNames = displays.map((d) => {
+            return d.monitorName;
+        }).sort().join("|");
+        if (currentNames !== nextNames)
+            return ;
+
+        // Otherwise, keep existing gridCol/gridRow and refresh mode, scale, transform, logicalW, logicalH
+        let needsRepack = false;
+        const updated = layoutNodes.map((node) => {
+            const fresh = displays.find((d) => {
+                return d.monitorName === node.monitorName;
+            });
+            if (!fresh)
+                return node;
+
+            const sz = logicalSize(fresh);
+            if (sz.w !== node.logicalW || sz.h !== node.logicalH)
+                needsRepack = true;
+
+            return Object.assign({
+            }, node, fresh, {
+                "logicalW": sz.w,
+                "logicalH": sz.h
+            });
         });
+        layoutNodes = updated;
+        // If logical dimensions changed (due to transform, scale, or mode), recalculate x/y for all monitors
+        if (needsRepack)
+            commitPositionsToService(null);
+
     }
-
-    if (nextSelectedName) {
-        DisplayConfigManager.selectedOutputName = nextSelectedName;
-    }
-
-    root.committingLayout = false;
-}
-
 
     function trySwapFromDrag(monitorName, dx, dy) {
         const curr = layoutNodes.find((n) => {
@@ -370,11 +409,48 @@ Item {
         });
     }
 
+    function repackFromCurrentGrid() {
+        if (root.draggingSelected || root.committingLayout || layoutNodes.length === 0 || !displays || displays.length === 0)
+            return ;
+
+        layoutNodes = layoutNodes.map((node) => {
+            const fresh = displays.find((d) => {
+                return d.monitorName === node.monitorName;
+            });
+            if (!fresh)
+                return node;
+
+            const sz = logicalSize(fresh);
+            return Object.assign({
+            }, node, fresh, {
+                "logicalW": sz.w,
+                "logicalH": sz.h
+            });
+        });
+        commitPositionsToService(null);
+    }
+
     Component.onCompleted: rebuildLayoutNodes()
     onDisplaysChanged: {
-        if (!root.draggingSelected && !root.committingLayout)
-            rebuildLayoutNodes();
+        if (root.draggingSelected || root.committingLayout)
+            return ;
 
+        if (!DisplayConfigManager.hasChanges) {
+            rebuildLayoutNodes();
+            return ;
+        }
+        const currentNames = layoutNodes.map((n) => {
+            return n.monitorName;
+        }).sort().join("|");
+        const nextNames = displays.map((d) => {
+            return d.monitorName;
+        }).sort().join("|");
+        if (layoutNodes.length === 0 || currentNames !== nextNames) {
+            rebuildLayoutNodes();
+            return ;
+        }
+        // Defer repacking until after activeDisplays finishes updating (prevents binding loop)
+        Qt.callLater(root.repackFromCurrentGrid);
     }
     onLayoutNodesChanged: {
         if (layoutNodes.length === 0)
@@ -419,7 +495,8 @@ Item {
                 slotWidth: root.tileWidth
                 slotHeight: root.tileHeight
                 // Keep monitor visual inside slot boundaries on smaller windows
-                scale: Math.min(1, (root.tileWidth * 0.95) / width, (root.tileHeight * 0.85) / height)
+                scale: Math.min(1, (root.tileWidth * 0.85) / width, (root.tileHeight * 0.78) / height)
+
                 onClicked: {
                     if (!isSelected)
                         DisplayConfigManager.selectedOutputName = modelData.monitorName;
