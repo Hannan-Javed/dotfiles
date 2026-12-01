@@ -419,6 +419,7 @@ binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
     
     Mod+Return hotkey-overlay-title="Open a Terminal: kitty" { spawn "kitty"; }
+    Mod+KP_Enter hotkey-overlay-title="Open a Terminal: kitty" { spawn "kitty"; }
     
     // look at later:
     // Super+Alt+L hotkey-overlay-title="Lock the Screen: swaylock" { spawn "swaylock"; }
