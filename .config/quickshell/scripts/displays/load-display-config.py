@@ -127,7 +127,8 @@ def merge_with_runtime(existing_configs: dict, runtime_outputs: dict) -> dict:
             merged[monitor_name] = {**runtime_config, "active": True} # load the new config taken from niri runtime
 
         # add running monitor modes
-        merged[monitor_name]["modes"] = runtime_config["modes"]
+        if not runtime_config["off"] and "modes" in runtime_config:
+            merged[monitor_name]["modes"] = runtime_config["modes"]
 
     return merged
 
