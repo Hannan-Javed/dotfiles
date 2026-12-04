@@ -25,6 +25,7 @@ Rectangle {
         ColumnLayout {
             spacing: 2
             Layout.minimumWidth: 120
+            Layout.fillWidth: true
 
             Label {
                 text: "ACTIVE OUTPUT"
@@ -35,6 +36,7 @@ Rectangle {
             }
 
             Label {
+                Layout.fillWidth: true
                 text: DisplayConfigManager.selectedOutputName !== "" ? DisplayConfigManager.selectedOutputName : "None"
                 font.pixelSize: 15
                 font.bold: true
